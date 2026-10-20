@@ -613,6 +613,17 @@ function changeCalendarMonth(offset) {
   render();
 }
 
+let calendarNavigationAnimation = null;
+function animateCalendarNavigation(direction) {
+  calendarNavigationAnimation?.cancel();
+  if (!elements.calendarGrid?.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  calendarNavigationAnimation = elements.calendarGrid.animate(
+    [{ opacity: 0.5, transform: `translateX(${Math.sign(direction) * 18}px)` },
+      { opacity: 1, transform: "translateX(0)" }],
+    { duration: 240, easing: "cubic-bezier(.22,1,.36,1)" }
+  );
+}
+
 function getDateBounds(items = getAllMilestones()) {
   const dates = items.map((item) => isoToDate(item.date));
   if (!dates.length) {
@@ -4291,13 +4302,40 @@ function applyViewSelection(view) {
   elements.appShell?.classList.toggle("showing-performance", view === "performance");
 }
 
+let viewNavigationAnimation = null;
 function switchView(view) {
   if (!elements.views[view]) view = "calendar";
+  const previousView = currentView;
   const workspace=document.querySelector(".workspace"), changed=currentView!==view;
   if(changed)viewScrollPositions.set(currentView,{page:window.scrollY,workspace:workspace.scrollTop});
   applyViewSelection(view);
   if(changed)saveViewPreferences();
   render();
+  if (changed) {
+    viewNavigationAnimation?.cancel();
+    workspace.classList?.remove("view-navigation-moving");
+    const content = elements.views[view];
+    if (content?.animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const order = ["calendar", "projects", "timeline", "conflicts", "performance"];
+      const steps = order.indexOf(view) - order.indexOf(previousView);
+      const direction = Math.sign(steps);
+      const travel = 260;
+      const blur = 5;
+      const duration = 460;
+      workspace.classList.add("view-navigation-moving");
+      // All destinations share the same motion; tab order controls direction only.
+      viewNavigationAnimation = content.animate(
+        [{ opacity: 0.45, transform: `translateX(${direction * travel}px)`, filter: `blur(${blur}px)` },
+          { opacity: 0.92, transform: `translateX(${direction * travel * 0.26}px)`, filter: `blur(${blur * 0.35}px)`, offset: 0.45 },
+          { opacity: 1, transform: "translateX(0)", filter: "blur(0px)" }],
+        { duration, easing: "cubic-bezier(.22,1,.36,1)" }
+      );
+      const animation = viewNavigationAnimation;
+      animation.finished?.catch(() => {}).finally(() => {
+        if (viewNavigationAnimation === animation) workspace.classList.remove("view-navigation-moving");
+      });
+    }
+  }
   if(changed)requestAnimationFrame(()=>{
     const position=viewScrollPositions.get(view)||{page:0,workspace:0};
     workspace.scrollTop=position.workspace;window.scrollTo({top:position.page,behavior:"auto"});
@@ -4401,13 +4439,24 @@ function wireEvents() {
   });
 
   elements.calendarModeButtons.forEach((button) => {
-    button.addEventListener("click", () => {
+    button.addEventListener("click", (event) => {
       refreshCurrentDate();
+      const previousMode = calendarMode;
       selectCalendarMode(button.dataset.calendarMode);
+      if (event.detail > 0 && previousMode !== calendarMode) {
+        const modes = ["month", "week", "agenda"];
+        animateCalendarNavigation(modes.indexOf(calendarMode) - modes.indexOf(previousMode));
+      }
     });
   });
-  elements.previousMonthButton?.addEventListener("click", () => changeCalendarMonth(-1));
-  elements.nextMonthButton?.addEventListener("click", () => changeCalendarMonth(1));
+  elements.previousMonthButton?.addEventListener("click", (event) => {
+    changeCalendarMonth(-1);
+    if (event.detail > 0) animateCalendarNavigation(-1);
+  });
+  elements.nextMonthButton?.addEventListener("click", (event) => {
+    changeCalendarMonth(1);
+    if (event.detail > 0) animateCalendarNavigation(1);
+  });
 
   elements.projectFilterButtons.forEach((button) => {
     button.addEventListener("click", () => {

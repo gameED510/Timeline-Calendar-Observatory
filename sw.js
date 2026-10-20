@@ -1,16 +1,16 @@
-const CACHE_NAME = "tl-calendar-shell-v100";
+const CACHE_NAME = "tl-calendar-shell-v101";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./theme.js?v=1",
-  "./styles.css?v=61",
+  "./styles.css?v=62",
   "./vendor/motion.js?v=1",
   "./platform-marks.js?v=2",
   "./calendar-motion.js?v=26",
   "./performance.js?v=15",
   "./performance-charts.js?v=3",
   "./actual-performance.js?v=17",
-  "./app.js?v=68",
+  "./app.js?v=69",
   "./admin-console.js?v=1",
   "./admin-console.css?v=1",
   "./vendor/lucide.min.js?v=11",

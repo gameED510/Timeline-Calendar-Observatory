@@ -1532,6 +1532,10 @@ button svg {
   display: block;
 }
 
+.workspace.view-navigation-moving {
+  overflow-x: clip;
+}
+
 .calendar-view-tools {
   display: flex;
   align-items: center;
@@ -4021,23 +4025,21 @@ textarea::placeholder {
 
   .calendar-view-actions {
     grid-column: 2;
+    grid-row: 1;
     display: grid;
     grid-auto-flow: column;
     gap: 4px;
   }
 
   .calendar-view-tools .segmented {
-    grid-column: 1 / -1;
+    grid-column: 1;
+    grid-row: 1;
     width: 100%;
   }
 
-  #calendarView[data-calendar-mode="agenda"] .calendar-view-tools .segmented,
-  #calendarView[data-calendar-mode="week"] .calendar-view-tools .segmented {
-    grid-column: 1;
-  }
-
   .calendar-period-nav {
-    grid-column: 1;
+    grid-column: 1 / -1;
+    grid-row: 2;
     grid-template-columns: 42px minmax(0, 1fr) 42px;
     width: 100%;
     min-height: 44px;

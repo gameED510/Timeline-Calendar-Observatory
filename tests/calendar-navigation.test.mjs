@@ -1,0 +1,47 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+const css=readFileSync(new URL('../styles.css',import.meta.url),'utf8');
+test('calendar animation is directional, interruptible and honors reduced motion',()=>{
+  const source=app.slice(app.indexOf('let calendarNavigationAnimation = null;'),app.indexOf('\nfunction getDateBounds'));
+  const calls=[];let cancelled=0,reduced=false;
+  const context=vm.createContext({elements:{calendarGrid:{animate:(frames,options)=>{calls.push({frames,options});return{cancel(){cancelled++;}};}}},window:{matchMedia:()=>({matches:reduced})}});
+  vm.runInContext(source,context);
+  vm.runInContext('animateCalendarNavigation(1);animateCalendarNavigation(-1);',context);
+  assert.equal(calls[0].frames[0].transform,'translateX(18px)');
+  assert.equal(calls[1].frames[0].transform,'translateX(-18px)');
+  assert.equal(cancelled,1);
+  reduced=true;vm.runInContext('animateCalendarNavigation(1)',context);
+  assert.equal(calls.length,2);
+});
+test('responsive calendar actions keep a fixed first-row position across modes',()=>{
+  assert.match(css,/\.calendar-view-actions\s*\{\s*grid-column: 2;\s*grid-row: 1;/);
+  assert.match(css,/\.calendar-period-nav\s*\{\s*grid-column: 1 \/ -1;\s*grid-row: 2;/);
+  assert.doesNotMatch(css,/#calendarView\[data-calendar-mode="agenda"\] \.calendar-view-tools \.segmented/);
+});
+test('main view transitions follow tab order and cancel prior motion',()=>{
+  const source=app.slice(app.indexOf('let viewNavigationAnimation = null;'),app.indexOf('\nfunction keyboardViewport'));
+  const calls=[];let cancelled=0,reduced=false;
+  const node={animate(frames,options){calls.push({frames,options});return{cancel(){cancelled++;}};}};
+  const context=vm.createContext({currentView:'calendar',elements:{views:{calendar:node,projects:node,timeline:node,conflicts:node,performance:node}},document:{querySelector:()=>({scrollTop:0,classList:{add(){},remove(){}}})},window:{scrollY:0,matchMedia:()=>({matches:reduced})},viewScrollPositions:new Map(),saveViewPreferences(){},render(){},requestAnimationFrame(){}});
+  vm.runInContext('function applyViewSelection(view){currentView=view;}',context);
+  vm.runInContext(source,context);
+  vm.runInContext("switchView('projects');switchView('calendar')",context);
+  assert.equal(calls[0].frames[0].transform,'translateX(260px)');
+  assert.equal(calls[1].frames[0].transform,'translateX(-260px)');
+  assert.equal(cancelled,1);
+  vm.runInContext("switchView('timeline');switchView('calendar');switchView('performance')",context);
+  const near=calls[0],middle=calls[2],far=calls[4];
+  assert.equal(near.options.duration,460);
+  assert.equal(middle.options.duration,460);
+  assert.equal(far.options.duration,460);
+  assert.equal(near.frames[0].filter,'blur(5px)');
+  assert.equal(middle.frames[0].filter,'blur(5px)');
+  assert.equal(far.frames[0].filter,'blur(5px)');
+  assert.equal(far.frames.at(-1).filter,'blur(0px)');
+  assert.equal(far.frames[0].transform,'translateX(260px)');
+  reduced=true;vm.runInContext("switchView('performance')",context);
+  assert.equal(calls.length,5);
+});
